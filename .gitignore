@@ -1,0 +1,6 @@
+# NEVER commit the tunnel token / any secrets
+.env
+.env.*
+!.env.example
+*.bak
+*.bak.*

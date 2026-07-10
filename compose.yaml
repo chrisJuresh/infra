@@ -1,0 +1,37 @@
+name: infra
+
+# Shared homelab infrastructure, decoupled from any single app:
+#   * the ONE Cloudflare Tunnel (fronts a3watch, which, films, …)
+#   * the ONE Watchtower (auto-pulls CI images for every stack)
+# Both attach to the shared external `a3server` network. The tunnel token is the
+# same one the tunnel has always used, so this is the same tunnel + ingress —
+# only the container that runs it moved here.
+
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${TUNNEL_TOKEN:?set TUNNEL_TOKEN in infra/.env}
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+    networks: [a3server]
+
+  # Single host-wide Watchtower: updates any container labelled
+  # com.centurylinklabs.watchtower.enable=true across every project (no per-app
+  # scopes). --interval is SECONDS: 120 keeps deploys ~2 min behind CI. Uses the
+  # Docker socket (not the network) to manage containers.
+  watchtower:
+    image: nickfedor/watchtower:latest
+    container_name: watchtower
+    restart: unless-stopped
+    command: --interval 120 --cleanup --label-enable
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [a3server]
+
+networks:
+  a3server:
+    external: true
